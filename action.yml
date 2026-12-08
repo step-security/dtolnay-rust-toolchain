@@ -76,8 +76,12 @@ runs:
       shell: bash
 
     - id: parse
+      name: Parse toolchain version
       run: |
+<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
         : parse toolchain version
+=======
+>>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         if [[ -z $toolchain ]]; then
           # GitHub does not enforce `required: true` inputs itself. https://github.com/actions/runner/issues/1070
           echo "'toolchain' is a required input" >&2
@@ -93,14 +97,25 @@ runs:
         elif [[ $toolchain =~ ^1\.[0-9]+$ ]]; then
           echo "toolchain=1.$((i=${toolchain#1.}, c=($(date +%s)/60/60/24-16569)/7/6, i+9*i*(10*i<=c)+90*i*(100*i<=c)))" >> $GITHUB_OUTPUT
         else
+<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
           echo "toolchain=${toolchain}" >> $GITHUB_OUTPUT
+=======
+          delimiter=EOF
+          while [[ $toolchain == *$delimiter* ]]; do delimiter+=_; done
+          printf 'toolchain<<%s\n%s\n%s\n' "$delimiter" "$toolchain" "$delimiter" >> $GITHUB_OUTPUT
+>>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         fi
       env:
         toolchain: ${{inputs.toolchain}}
       shell: bash
 
-    - id: flags
+    - name: Set $CARGO_HOME
+      run: echo CARGO_HOME=${CARGO_HOME:-"${{runner.os == 'Windows' && '$USERPROFILE\.cargo' || '$HOME/.cargo'}}"} >> $GITHUB_ENV
+      shell: bash
+
+    - name: Install rustup if needed
       run: |
+<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
         : construct rustup command line
         echo "targets=$(for t in ${targets//,/ }; do echo -n " --target $t"; done)" >> $GITHUB_OUTPUT
         echo "components=$(for c in ${components//,/ }; do echo -n " --component $c"; done)" >> $GITHUB_OUTPUT
@@ -117,6 +132,8 @@ runs:
 
     - run: |
         : install rustup if needed
+=======
+>>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         if ! command -v rustup &>/dev/null; then
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail https://sh.rustup.rs | sh -s -- --default-toolchain none -y
           echo "$CARGO_HOME/bin" >> $GITHUB_PATH
@@ -124,8 +141,8 @@ runs:
       if: runner.os != 'Windows'
       shell: bash
 
-    - run: |
-        : install rustup if needed on windows
+    - name: Install rustup if needed on windows
+      run: |
         if ! command -v rustup &>/dev/null; then
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail https://win.rustup.rs/${{runner.arch == 'ARM64' && 'aarch64' || 'x86_64'}} --output '${{runner.temp}}\rustup-init.exe'
           '${{runner.temp}}\rustup-init.exe' --default-toolchain none --no-modify-path -y
@@ -135,58 +152,98 @@ runs:
       shell: bash
 
     - name: rustup toolchain install ${{steps.parse.outputs.toolchain}}
+<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
       run: rustup toolchain install ${{steps.parse.outputs.toolchain}}${{steps.flags.outputs.targets}}${{steps.flags.outputs.components}} --profile minimal${{steps.flags.outputs.downgrade}} --no-self-update
       env:
+=======
+      run: |
+        set -f  # split targets and components on commas and whitespace, without glob expansion
+        flags=()
+        for t in ${targets//,/ }; do flags+=(--target "$t"); done
+        for c in ${components//,/ }; do flags+=(--component "$c"); done
+        if [[ $toolchain == nightly && -n $components ]]; then flags+=(--allow-downgrade); fi
+        log=$(mktemp)
+        trap 'rm -f "$log"' EXIT
+        for attempt in 1 2 3 4 5; do
+          if rustup toolchain install "$toolchain" "${flags[@]}" --profile minimal --no-self-update --force-non-host 2>&1 | tee "$log"; then
+            break
+          else
+            status=$?
+          fi
+          if [[ $attempt == 5 ]] || ! grep -Fq 'checksum failed for ' "$log" \
+              || ! grep -Fq 'this is likely due to an ongoing update of the official release server' "$log"; then
+            exit "$status"
+          fi
+          echo "Retrying rustup toolchain install in 30 seconds (retry $attempt of 4)" >&2
+          sleep 30
+        done
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
+        targets: ${{inputs.targets || inputs.target || ''}}
+        components: ${{inputs.components}}
+>>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         RUSTUP_PERMIT_COPY_RENAME: 1
       shell: bash
 
-    - run: rustup default ${{steps.parse.outputs.toolchain}}
+    - name: rustup default ${{steps.parse.outputs.toolchain}}
+      run: rustup default "$toolchain" --force-non-host
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
       shell: bash
       continue-on-error: true  # https://github.com/dtolnay/rust-toolchain/issues/127
 
     - id: rustc-version
+      name: Create cachekey
       run: |
-        : create cachekey
-        DATE=$(rustc +${{steps.parse.outputs.toolchain}} --version --verbose | sed -ne 's/^commit-date: \(20[0-9][0-9]\)-\([01][0-9]\)-\([0-3][0-9]\)$/\1\2\3/p')
-        HASH=$(rustc +${{steps.parse.outputs.toolchain}} --version --verbose | sed -ne 's/^commit-hash: //p')
+        DATE=$(rustc +"$toolchain" --version --verbose | sed -ne 's/^commit-date: \(20[0-9][0-9]\)-\([01][0-9]\)-\([0-3][0-9]\)$/\1\2\3/p')
+        HASH=$(rustc +"$toolchain" --version --verbose | sed -ne 's/^commit-hash: //p')
         echo "cachekey=$(echo $DATE$HASH | head -c12)" >> $GITHUB_OUTPUT
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
       shell: bash
 
-    - run: |
-        : disable incremental compilation
+    - name: Disable incremental compilation
+      run: |
         if [ -z "${CARGO_INCREMENTAL+set}" ]; then
           echo CARGO_INCREMENTAL=0 >> $GITHUB_ENV
         fi
       shell: bash
 
-    - run: |
-        : enable colors in Cargo output
+    - name: Enable colors in Cargo output
+      run: |
         if [ -z "${CARGO_TERM_COLOR+set}" ]; then
           echo CARGO_TERM_COLOR=always >> $GITHUB_ENV
         fi
       shell: bash
 
-    - run: |
-        : enable Cargo sparse registry
+    - name: Enable Cargo sparse registry
+      run: |
         # implemented in 1.66, stabilized in 1.68, made default in 1.70
         if [ -z "${CARGO_REGISTRIES_CRATES_IO_PROTOCOL+set}" -o -f "${{runner.temp}}"/.implicit_cargo_registries_crates_io_protocol ]; then
-          if rustc +${{steps.parse.outputs.toolchain}} --version --verbose | grep -q '^release: 1\.6[89]\.'; then
+          if rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.6[89]\.'; then
             touch "${{runner.temp}}"/.implicit_cargo_registries_crates_io_protocol || true
             echo CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse >> $GITHUB_ENV
-          elif rustc +${{steps.parse.outputs.toolchain}} --version --verbose | grep -q '^release: 1\.6[67]\.'; then
+          elif rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.6[67]\.'; then
             touch "${{runner.temp}}"/.implicit_cargo_registries_crates_io_protocol || true
             echo CARGO_REGISTRIES_CRATES_IO_PROTOCOL=git >> $GITHUB_ENV
           fi
         fi
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
       shell: bash
 
-    - run: |
-        : work around spurious network errors in curl 8.0
+    - name: Work around spurious network errors in curl 8.0
+      run: |
         # https://rust-lang.zulipchat.com/#narrow/stream/246057-t-cargo/topic/timeout.20investigation
-        if rustc +${{steps.parse.outputs.toolchain}} --version --verbose | grep -q '^release: 1\.7[01]\.'; then
+        if rustc +"$toolchain" --version --verbose | grep -q '^release: 1\.7[01]\.'; then
           echo CARGO_HTTP_MULTIPLEXING=false >> $GITHUB_ENV
         fi
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
       shell: bash
 
-    - run: rustc +${{steps.parse.outputs.toolchain}} --version --verbose
+    - name: rustc +${{steps.parse.outputs.toolchain}} --version --verbose
+      run: rustc +"$toolchain" --version --verbose
+      env:
+        toolchain: ${{steps.parse.outputs.toolchain}}
       shell: bash
