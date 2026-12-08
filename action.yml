@@ -78,10 +78,6 @@ runs:
     - id: parse
       name: Parse toolchain version
       run: |
-<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
-        : parse toolchain version
-=======
->>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         if [[ -z $toolchain ]]; then
           # GitHub does not enforce `required: true` inputs itself. https://github.com/actions/runner/issues/1070
           echo "'toolchain' is a required input" >&2
@@ -97,13 +93,9 @@ runs:
         elif [[ $toolchain =~ ^1\.[0-9]+$ ]]; then
           echo "toolchain=1.$((i=${toolchain#1.}, c=($(date +%s)/60/60/24-16569)/7/6, i+9*i*(10*i<=c)+90*i*(100*i<=c)))" >> $GITHUB_OUTPUT
         else
-<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
-          echo "toolchain=${toolchain}" >> $GITHUB_OUTPUT
-=======
           delimiter=EOF
           while [[ $toolchain == *$delimiter* ]]; do delimiter+=_; done
           printf 'toolchain<<%s\n%s\n%s\n' "$delimiter" "$toolchain" "$delimiter" >> $GITHUB_OUTPUT
->>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         fi
       env:
         toolchain: ${{inputs.toolchain}}
@@ -115,25 +107,6 @@ runs:
 
     - name: Install rustup if needed
       run: |
-<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
-        : construct rustup command line
-        echo "targets=$(for t in ${targets//,/ }; do echo -n " --target $t"; done)" >> $GITHUB_OUTPUT
-        echo "components=$(for c in ${components//,/ }; do echo -n " --component $c"; done)" >> $GITHUB_OUTPUT
-        echo "downgrade=${{steps.parse.outputs.toolchain == 'nightly' && inputs.components && ' --allow-downgrade' || ''}}" >> $GITHUB_OUTPUT
-      env:
-        targets: ${{inputs.targets || inputs.target || ''}}
-        components: ${{inputs.components}}
-      shell: bash
-
-    - run: |
-        : set $CARGO_HOME
-        echo CARGO_HOME=${CARGO_HOME:-"${{runner.os == 'Windows' && '$USERPROFILE\.cargo' || '$HOME/.cargo'}}"} >> $GITHUB_ENV
-      shell: bash
-
-    - run: |
-        : install rustup if needed
-=======
->>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         if ! command -v rustup &>/dev/null; then
           curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused --location --silent --show-error --fail https://sh.rustup.rs | sh -s -- --default-toolchain none -y
           echo "$CARGO_HOME/bin" >> $GITHUB_PATH
@@ -152,10 +125,6 @@ runs:
       shell: bash
 
     - name: rustup toolchain install ${{steps.parse.outputs.toolchain}}
-<<<<<<< a922d3fdac19299dc40b523747928b46e5411c4c
-      run: rustup toolchain install ${{steps.parse.outputs.toolchain}}${{steps.flags.outputs.targets}}${{steps.flags.outputs.components}} --profile minimal${{steps.flags.outputs.downgrade}} --no-self-update
-      env:
-=======
       run: |
         set -f  # split targets and components on commas and whitespace, without glob expansion
         flags=()
@@ -181,7 +150,6 @@ runs:
         toolchain: ${{steps.parse.outputs.toolchain}}
         targets: ${{inputs.targets || inputs.target || ''}}
         components: ${{inputs.components}}
->>>>>>> 2db9232e691c0d99afb2423ce608bbc442d70bbf
         RUSTUP_PERMIT_COPY_RENAME: 1
       shell: bash
 
