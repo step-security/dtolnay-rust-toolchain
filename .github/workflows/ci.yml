@@ -47,3 +47,4 @@ jobs:
         if: matrix.rust == 'nightly' || matrix.rust == 'beta' || matrix.rust == 'stable'
       - run: cargo check
         if: matrix.rust == 'nightly' || matrix.rust == 'beta' || matrix.rust == 'stable'
+
